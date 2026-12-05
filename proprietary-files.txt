@@ -37,7 +37,6 @@ vendor/etc/init/vendor.qti.adsprpc-guestos-service.rc
 vendor/lib64/libadsp_default_listener.so
 vendor/lib64/libadsprpc.so
 vendor/lib64/libloadalgo_stub.so
-vendor/lib64/libvmmem.so
 
 # ANT+
 vendor/lib64/hw/com.dsi.ant@1.0-impl.so
