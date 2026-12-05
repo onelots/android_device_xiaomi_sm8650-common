@@ -18,3 +18,6 @@ binder_call(system_app, vendor_hal_displayfeature_xiaomi_default)
 
 # Thermal
 get_prop(system_app, vendor_thermal_normal_prop)
+
+# Surge T1
+allow system_app proc_modem_enhance:file w_file_perms;
