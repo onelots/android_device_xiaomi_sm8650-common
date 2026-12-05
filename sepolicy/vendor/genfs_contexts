@@ -12,6 +12,9 @@ genfscon sysfs "/devices/virtual/touch/touch_dev/gesture_single_tap_state"      
 # Touchfeature
 genfscon proc "/tp_fw_version"            u:object_r:proc_tp_file:s0
 genfscon proc "/tp_lockdown_info"         u:object_r:proc_tp_lockdown:s0
+
+# Surge T1 antenna tuner
+genfscon proc "/modem_t1_gpio_ctrl"       u:object_r:proc_modem_enhance:s0
 genfscon sysfs "/devices/virtual/touch/touch_dev/abnormal_event"        u:object_r:sysfs_touch_hostprocess:s0
 genfscon sysfs "/devices/virtual/touch/touch_dev/enable_touch_raw"      u:object_r:sysfs_touch_hostprocess:s0
 genfscon sysfs "/devices/virtual/touch/touch_dev/palm_sensor"           u:object_r:sysfs_tp_virtual_prox:s0
