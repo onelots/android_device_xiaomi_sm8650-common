@@ -31,6 +31,9 @@ import android.util.Log;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.lang.reflect.Proxy;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -43,13 +46,17 @@ public class T1Tuner extends Application {
     // Stand-in for the stock modem "weak signal" indication, which AOSP cannot receive
     private static final int WEAK_ENTER_DBM = -112;
     private static final int WEAK_EXIT_DBM = -108;
+    private static final int HOOK_REQ_OEM_COMMON = 0x802aa;
+    private static final int HOOK_EVENT_MODEM_ENHANCE = 0x64;
 
     private T1Rules mRules;
     private TelephonyManager mTelephony;
     private WifiManager mWifi;
     private BluetoothAdapter mBluetooth;
     private boolean mInCall, mWeak;
-    private String mLastPattern;
+    private int mGpioMode = -1, mModemMode = -1;
+    // com.qualcomm.qcrilhook.QcRilHook, only reachable by reflection: it ships as a prebuilt dex
+    private Object mHook;
 
     private final BroadcastReceiver mReceiver = new BroadcastReceiver() {
         @Override
@@ -107,6 +114,29 @@ public class T1Tuner extends Application {
 
         mTelephony.registerTelephonyCallback(getMainExecutor(), new Callback());
         requestSignalReports();
+        try {
+            Class<?> callback = Class.forName("com.qualcomm.qcrilhook.QcRilHookCallback");
+            mHook = Class.forName("com.qualcomm.qcrilhook.QcRilHook")
+                    .getConstructor(Context.class, callback)
+                    .newInstance(this, Proxy.newProxyInstance(callback.getClassLoader(),
+                            new Class<?>[] {callback}, (proxy, method, args) -> {
+                                switch (method.getName()) {
+                                    case "onQcRilHookReady":
+                                        getMainThreadHandler().post(this::update);
+                                        return null;
+                                    case "equals":
+                                        return proxy == args[0];
+                                    case "hashCode":
+                                        return System.identityHashCode(proxy);
+                                    case "toString":
+                                        return TAG;
+                                    default:
+                                        return null;
+                                }
+                            }));
+        } catch (ReflectiveOperationException e) {
+            Log.e(TAG, "No QcRilHook, the modem will not be told the T1 mode: " + e);
+        }
         update();
     }
 
@@ -125,17 +155,53 @@ public class T1Tuner extends Application {
         state.put("weak1", mWeak ? 1 : 0);
         // shortcut: ntn stays 0 (no NTN on AOSP aurora), feed ServiceState if that changes
 
-        String pattern = mRules.pattern(state);
-        if (pattern == null || pattern.equals(mLastPattern)) {
+        int mode = mRules.mode(state);
+        String pattern = mRules.pattern(mode);
+        if (pattern == null) {
             return;
         }
-        try (FileOutputStream out = new FileOutputStream(GPIO_CTRL)) {
-            out.write(pattern.getBytes());
-            mLastPattern = pattern;
-            Log.i(TAG, state + " -> " + pattern);
-        } catch (Exception e) {
-            Log.e(TAG, "Failed to write " + GPIO_CTRL + ": " + e);
+        if (mode != mGpioMode) {
+            try (FileOutputStream out = new FileOutputStream(GPIO_CTRL)) {
+                out.write(pattern.getBytes());
+                mGpioMode = mode;
+                Log.i(TAG, state + " -> mode " + mode + " (" + pattern + ")");
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to write " + GPIO_CTRL + ": " + e);
+                return;
+            }
         }
+        if (mode != mModemMode && sendModeToModem(mode)) {
+            mModemMode = mode;
+        }
+    }
+
+    /** Tells the modem which antenna mode the GPIOs are in, as the stock framework does. */
+    private boolean sendModeToModem(int mode) {
+        if (mHook == null) {
+            return false;
+        }
+        // Modem-enhance message {main 4, sub 7, mode} in its OEM hook envelope; the 16
+        // trailing zero bytes are what stock sends
+        ByteBuffer body = ByteBuffer.allocate(36).order(ByteOrder.LITTLE_ENDIAN)
+                .putInt(HOOK_EVENT_MODEM_ENHANCE).putInt(12).putInt(4).putInt(7).putInt(mode);
+        try {
+            Object reply = mHook.getClass()
+                    .getMethod("sendQcRilHookMsg", int.class, byte[].class, int.class)
+                    .invoke(mHook, HOOK_REQ_OEM_COMMON, body.array(), 0);
+            Object error = reply.getClass().getField("exception").get(reply);
+            Object result = reply.getClass().getField("result").get(reply);
+            // Reply: {hook status, length, main, sub, result}, all zero status/result on success
+            if (error == null && result instanceof byte[] && ((byte[]) result).length >= 20) {
+                ByteBuffer r = ByteBuffer.wrap((byte[]) result).order(ByteOrder.LITTLE_ENDIAN);
+                if (r.getInt(0) == 0 && r.getInt(16) == 0) {
+                    return true;
+                }
+            }
+            Log.w(TAG, "Modem refused T1 mode " + mode + ": " + error);
+        } catch (ReflectiveOperationException e) {
+            Log.w(TAG, "Failed to send T1 mode " + mode + ": " + e);
+        }
+        return false;
     }
 
     /**
