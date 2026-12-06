@@ -23,7 +23,6 @@ import android.telephony.CellInfo;
 import android.telephony.SignalStrength;
 import android.telephony.SignalStrengthUpdateRequest;
 import android.telephony.SignalThresholdInfo;
-import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyCallback;
 import android.telephony.TelephonyManager;
 import android.util.Log;
@@ -54,6 +53,15 @@ public class T1Tuner extends Application {
     private WifiManager mWifi;
     private BluetoothAdapter mBluetooth;
     private boolean mInCall, mWeak;
+    private final SignalStrengthUpdateRequest mIdleSignalRequest =
+            new SignalStrengthUpdateRequest.Builder()
+                    .setSignalThresholdInfos(List.of(
+                            idleThresholds(AccessNetworkType.EUTRAN,
+                                    SignalThresholdInfo.SIGNAL_MEASUREMENT_TYPE_RSRP),
+                            idleThresholds(AccessNetworkType.NGRAN,
+                                    SignalThresholdInfo.SIGNAL_MEASUREMENT_TYPE_SSRSRP)))
+                    .setReportingRequestedWhileIdle(true)
+                    .build();
     private int mGpioMode = -1, mModemMode = -1;
     // com.qualcomm.qcrilhook.QcRilHook, only reachable by reflection: it ships as a prebuilt dex
     private Object mHook;
@@ -61,10 +69,6 @@ public class T1Tuner extends Application {
     private final BroadcastReceiver mReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
-            if (SubscriptionManager.ACTION_DEFAULT_SUBSCRIPTION_CHANGED.equals(
-                    intent.getAction())) {
-                requestSignalReports();
-            }
             update();
         }
     };
@@ -73,7 +77,11 @@ public class T1Tuner extends Application {
             TelephonyCallback.CallStateListener, TelephonyCallback.SignalStrengthsListener {
         @Override
         public void onCallStateChanged(int state) {
-            mInCall = state == TelephonyManager.CALL_STATE_OFFHOOK;
+            boolean inCall = state == TelephonyManager.CALL_STATE_OFFHOOK;
+            if (inCall != mInCall) {
+                mInCall = inCall;
+                setIdleSignalReports(inCall);
+            }
             update();
         }
 
@@ -108,12 +116,10 @@ public class T1Tuner extends Application {
         filter.addAction(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED);
         filter.addAction(WifiManager.NETWORK_STATE_CHANGED_ACTION);
         filter.addAction(WifiManager.WIFI_AP_STATE_CHANGED_ACTION);
-        filter.addAction(SubscriptionManager.ACTION_DEFAULT_SUBSCRIPTION_CHANGED);
         // Exported: the Bluetooth stack does not broadcast as system; all actions are protected
         registerReceiver(mReceiver, filter, Context.RECEIVER_EXPORTED);
 
         mTelephony.registerTelephonyCallback(getMainExecutor(), new Callback());
-        requestSignalReports();
         try {
             Class<?> callback = Class.forName("com.qualcomm.qcrilhook.QcRilHookCallback");
             mHook = Class.forName("com.qualcomm.qcrilhook.QcRilHook")
@@ -205,31 +211,27 @@ public class T1Tuner extends Application {
     }
 
     /**
-     * Keeps signal reports coming with the screen off (in-call, phone at the ear). Requests are
-     * per subscription, so this is repeated whenever the default one changes (SIM loaded, swap).
+     * Keeps signal reports coming with the screen off, phone at the ear. Only asked for during
+     * calls: reports wake the device, and weak1 only changes the mode when a call is active.
      */
-    private void requestSignalReports() {
+    private void setIdleSignalReports(boolean enable) {
         try {
-            int[] thresholds = {WEAK_ENTER_DBM, WEAK_EXIT_DBM};
-            mTelephony.setSignalStrengthUpdateRequest(new SignalStrengthUpdateRequest.Builder()
-                    .setSignalThresholdInfos(List.of(
-                            new SignalThresholdInfo.Builder()
-                                    .setRadioAccessNetworkType(AccessNetworkType.EUTRAN)
-                                    .setSignalMeasurementType(
-                                            SignalThresholdInfo.SIGNAL_MEASUREMENT_TYPE_RSRP)
-                                    .setThresholds(thresholds)
-                                    .build(),
-                            new SignalThresholdInfo.Builder()
-                                    .setRadioAccessNetworkType(AccessNetworkType.NGRAN)
-                                    .setSignalMeasurementType(
-                                            SignalThresholdInfo.SIGNAL_MEASUREMENT_TYPE_SSRSRP)
-                                    .setThresholds(thresholds)
-                                    .build()))
-                    .setReportingRequestedWhileIdle(true)
-                    .build());
+            if (enable) {
+                mTelephony.setSignalStrengthUpdateRequest(mIdleSignalRequest);
+            } else {
+                mTelephony.clearSignalStrengthUpdateRequest(mIdleSignalRequest);
+            }
         } catch (RuntimeException e) {
-            Log.w(TAG, "Signal reports while idle not requested: " + e);
+            Log.w(TAG, "Signal reports while idle not " + (enable ? "set: " : "cleared: ") + e);
         }
+    }
+
+    private static SignalThresholdInfo idleThresholds(int network, int measurement) {
+        return new SignalThresholdInfo.Builder()
+                .setRadioAccessNetworkType(network)
+                .setSignalMeasurementType(measurement)
+                .setThresholds(new int[] {WEAK_ENTER_DBM, WEAK_EXIT_DBM})
+                .build();
     }
 
     private boolean isConnected(int profile) {
