@@ -62,8 +62,13 @@ final class T1Rules {
         }
     }
 
-    /** First rule whose every dimension is wildcard or equals the state (absent = 0). */
-    String pattern(Map<String, Integer> state) {
+    /** GPIO pattern of a mode, null if the config does not define it. */
+    String pattern(int mode) {
+        return mPatterns.get(mode);
+    }
+
+    /** Mode of the first rule whose dimensions are all wildcard or equal to the state. */
+    int mode(Map<String, Integer> state) {
         for (Map<String, Integer> rule : mRules) {
             boolean match = true;
             for (Map.Entry<String, Integer> dim : rule.entrySet()) {
@@ -75,25 +80,26 @@ final class T1Rules {
                 }
             }
             if (match) {
-                return mPatterns.get(rule.get("outMode"));
+                return rule.getOrDefault("outMode", -1);
             }
         }
-        return null;
+        return -1;
     }
 
     /** Self-check against the stock file: java -ea T1Rules.java me_config.xml */
     public static void main(String[] args) throws Exception {
         T1Rules gl = new T1Rules(new FileInputStream(args[0]), "aurora", "GL");
-        assert "1001".equals(gl.pattern(Map.of()));
-        assert "0000".equals(gl.pattern(Map.of("ntn", 1, "wifi", 1)));
-        assert "1011".equals(gl.pattern(Map.of("bt", 1, "bt1", 1, "voice", 2, "weak1", 1)));
-        assert "1001".equals(gl.pattern(Map.of("voice", 1, "weak1", 1, "wifi", 1)));
-        assert "1111".equals(gl.pattern(Map.of("bt", 1, "bt1", 1, "voice", 1)));
-        assert "1111".equals(gl.pattern(Map.of("hotspot", 1)));
-        assert "1001".equals(gl.pattern(Map.of("bt", 1, "weak1", 1)));
+        assert "1001".equals(gl.pattern(gl.mode(Map.of())));
+        assert "0000".equals(gl.pattern(gl.mode(Map.of("ntn", 1, "wifi", 1))));
+        assert 3 == gl.mode(Map.of("bt", 1, "bt1", 1, "voice", 2, "weak1", 1));
+        assert "1011".equals(gl.pattern(3));
+        assert "1001".equals(gl.pattern(gl.mode(Map.of("voice", 1, "weak1", 1, "wifi", 1))));
+        assert "1111".equals(gl.pattern(gl.mode(Map.of("bt", 1, "bt1", 1, "voice", 1))));
+        assert "1111".equals(gl.pattern(gl.mode(Map.of("hotspot", 1))));
+        assert "1001".equals(gl.pattern(gl.mode(Map.of("bt", 1, "weak1", 1))));
         T1Rules cn = new T1Rules(new FileInputStream(args[0]), "aurora", "CN");
-        assert "0101".equals(cn.pattern(Map.of("ntn", 1, "tchipDefault", 1)));
-        assert new T1Rules(new FileInputStream(args[0]), "aurora", "XX").pattern(Map.of()) == null;
+        assert "0101".equals(cn.pattern(cn.mode(Map.of("ntn", 1, "tchipDefault", 1))));
+        assert new T1Rules(new FileInputStream(args[0]), "aurora", "XX").mode(Map.of()) == -1;
         System.out.println("ok");
     }
 }

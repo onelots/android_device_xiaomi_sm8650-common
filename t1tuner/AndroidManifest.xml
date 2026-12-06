@@ -7,6 +7,7 @@
     package="org.lineageos.t1tuner"
     android:sharedUserId="android.uid.system">
 
+    <uses-permission android:name="com.qualcomm.permission.USE_QCRIL_MSG_TUNNEL" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
@@ -18,5 +19,7 @@
         android:name=".T1Tuner"
         android:directBootAware="true"
         android:label="T1Tuner"
-        android:persistent="true" />
+        android:persistent="true">
+        <uses-library android:name="com.qualcomm.qcrilhook" />
+    </application>
 </manifest>
