@@ -61,7 +61,9 @@ blob_fixups: blob_fixups_user_type = {
         'vendor/bin/hw/vendor.dolby.media.c2@1.0-service',
         'vendor/bin/hw/vendor.qti.media.c2audio@1.0-service'
     ): blob_fixup()
-        .add_needed('libshim.so'),
+        .add_needed('libshim.so')
+        # operator new(sizeof(ComponentStore)): mov w0, #0x108 -> #0x120
+        .sig_replace('00 21 80 52', '00 24 80 52'),
     (
         'vendor/etc/media_codecs_pinaepple.xml', 
         'vendor/etc/media_codecs_pinaepple_vendor.xml'
