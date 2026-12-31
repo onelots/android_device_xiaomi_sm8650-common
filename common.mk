@@ -293,6 +293,7 @@ PRODUCT_PACKAGES += \
     CarrierConfigXiaomi \
     DeviceAsWebcamResXiaomi \
     FrameworksResXiaomi \
+    LineageResXiaomi \
     NcmTetheringOverlay \
     SecureElementOverlayXiaomi \
     SettingsResXiaomi \
