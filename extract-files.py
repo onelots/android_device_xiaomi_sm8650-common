@@ -85,10 +85,6 @@ blob_fixups: blob_fixups_user_type = {
     ): blob_fixup()
         .add_needed('libbinder_shim.so'),
     (
-        'vendor/lib64/libaudioroute_ext.so',
-        'vendor/lib64/libar-pal.so',
-        'vendor/lib64/libagm.so',
-        'vendor/lib64/libkaraokepal.so',
         'vendor/lib64/libmcs.so',
     ): blob_fixup()
         .replace_needed('libaudioroute.so', 'libaudioroute-v34.so'),
@@ -106,7 +102,6 @@ blob_fixups: blob_fixups_user_type = {
         'vendor/bin/poweropt-service',
         'odm/lib64/hw/displayfeature.default.so',
         'vendor/bin/qvrdatauploader',
-        'vendor/lib64/libaudiocloudctrl.so',
         'vendor/lib64/libpowercallback.so',
         'vendor/lib64/libpowercore.so',
     ): blob_fixup()

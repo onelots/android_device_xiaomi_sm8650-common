@@ -45,14 +45,17 @@ PRODUCT_PACKAGES += \
 
 PRODUCT_PACKAGES += \
     audio.bluetooth.default \
+    audio.primary.pineapple \
     audio.r_submix.default \
     audio.usb.default \
     audioadsprpcd \
+    libagm \
     libagm_compress_plugin \
     libagm_mixer_plugin \
     libagm_pcm_plugin \
     libagmclient \
     libaudiochargerlistener \
+    libar-pal \
     libbatterylistener \
     libcustomva_intf \
     libfmpal \
@@ -67,7 +70,9 @@ PRODUCT_PACKAGES += \
     libvolumelistener \
     qti-audio-types-aidl-V1-ndk \
     qtiaudiohalvendorextn \
-    sound_trigger.primary.pineapple
+    sound_trigger.primary.pineapple \
+    vendor.qti.hardware.AGMIPC@1.0-impl \
+    vendor.qti.hardware.pal@1.0-impl
 
 PRODUCT_PACKAGES += \
     libbundleaidl \
@@ -450,9 +455,7 @@ DEVICE_MATRIX_FILE := \
 DEVICE_MANIFEST_SKUS := pineapple
 DEVICE_MANIFEST_PINEAPPLE_FILES := \
     $(LOCAL_PATH)/configs/vintf/manifest_xiaomi.xml \
-    $(LOCAL_PATH)/configs/vintf/manifest_pineapple.xml \
-    hardware/qcom-caf/sm8650/audio/primary-hal/configs/common/manifest_non_qmaa.xml \
-    hardware/qcom-caf/sm8650/audio/primary-hal/configs/common/manifest_non_qmaa_extn.xml
+    $(LOCAL_PATH)/configs/vintf/manifest_pineapple.xml
 
 # Wi-Fi
 PRODUCT_PACKAGES += \
