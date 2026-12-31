@@ -103,3 +103,12 @@ service vendor.audio-hal /vendor/bin/hw/android.hardware.audio.service
     ioprio rt 4
     task_profiles ProcessCapacityHigh HighPerformance
     onrestart restart audioserver
+
+service vendor.speaker_cal /vendor/bin/speaker_cal.sh
+    user audioserver
+    group audio
+    disabled
+    oneshot
+
+on property:sys.boot_completed=1
+    start vendor.speaker_cal

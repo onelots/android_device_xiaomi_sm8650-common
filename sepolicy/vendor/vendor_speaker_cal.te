@@ -1,0 +1,17 @@
+type vendor_speaker_cal, domain;
+type vendor_speaker_cal_exec, exec_type, file_type, vendor_file_type;
+
+init_daemon_domain(vendor_speaker_cal)
+
+allow vendor_speaker_cal vendor_shell_exec:file rx_file_perms;
+allow vendor_speaker_cal vendor_toolbox_exec:file rx_file_perms;
+allow vendor_speaker_cal vendor_file:file rx_file_perms;
+
+# Read the factory calibration
+allow vendor_speaker_cal mnt_vendor_file:dir search;
+r_dir_file(vendor_speaker_cal, vendor_persist_audio_file)
+
+# Give it to the amplifiers
+r_dir_file(vendor_speaker_cal, proc_asound)
+allow vendor_speaker_cal audio_device:dir search;
+allow vendor_speaker_cal audio_device:chr_file rw_file_perms;

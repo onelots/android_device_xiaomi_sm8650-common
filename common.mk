@@ -235,6 +235,8 @@ PRODUCT_PACKAGES += \
     init.qcom.usb.rc \
     init.qcom.usb.sh \
     init.target.rc \
+    speaker_cal.sh \
+    tinymix.vendor \
     ueventd.qcom.rc
 
 PRODUCT_COPY_FILES += \

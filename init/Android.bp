@@ -37,3 +37,9 @@ prebuilt_etc {
     src: "ueventd.qcom.rc",
     soc_specific: true,
 }
+
+sh_binary {
+    name: "speaker_cal.sh",
+    src: "speaker_cal.sh",
+    vendor: true,
+}
